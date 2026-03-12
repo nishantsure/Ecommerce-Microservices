@@ -1,0 +1,217 @@
+services:
+
+  products-db:
+    container_name: products-db
+    environment:
+      POSTGRES_DB: ecommerce_product_server
+    ports:
+      - "5434:5432"
+    extends:
+      file: common-config.yml
+      service: microservice-db-config
+
+  users-db:
+    container_name: users-db
+    environment:
+      POSTGRES_DB: ecommerce_user_server
+    ports:
+      - "5435:5432"
+    extends:
+      file: common-config.yml
+      service: microservice-db-config
+
+  cart-db:
+    container_name: cart-db
+    environment:
+      POSTGRES_DB: ecommerce_cart_server
+    ports:
+      - "5436:5432"
+    extends:
+      file: common-config.yml
+      service: microservice-db-config
+
+
+  rabbit:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: rabbitmq-diagnostics check_port_connectivity
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    extends:
+      file: common-config.yml
+      service: network-deploy-service
+
+  configserver:
+    image: "nishantsure/configserver:v9"
+    container_name: configserver-ms
+    ports:
+      - "8071:8071"
+    depends_on:
+      rabbit:
+        condition: service_healthy
+    healthcheck:
+      test: "curl --fail --silent localhost:8071/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    extends:
+      file: common-config.yml
+      service: microservice-base-config
+
+  eurekaserver:
+    image: "nishantsure/eurekaserver:v9"
+    container_name: eurekaserver-ms
+    ports:
+      - "8070:8070"
+    depends_on:
+      rabbit:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    healthcheck:
+      test: "curl --fail --silent localhost:8070/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    extends:
+      file: common-config.yml
+      service: microservice-configserver-config
+    environment:
+      SPRING_APPLICATION_NAME: "eurekaserver"
+
+  products:
+    image: "nishantsure/products:v9"
+    container_name: products-ms
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_APPLICATION_NAME: "products"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://products-db:5432/ecommerce_product_server"
+    depends_on:
+      products-db:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_healthy
+    healthcheck:
+      test: "curl --fail --silent localhost:8080/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    extends:
+      file: common-config.yml
+      service: microservice-eureka-config
+
+  users:
+    image: "nishantsure/users:v9"
+    container_name: users-ms
+    ports:
+      - "8090:8090"
+    depends_on:
+      users-db:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_healthy
+    healthcheck:
+      test: "curl --fail --silent localhost:8090/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    environment:
+      SPRING_APPLICATION_NAME: "users"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://users-db:5432/ecommerce_user_server"
+    extends:
+      file: common-config.yml
+      service: microservice-eureka-config
+
+
+  users1:
+    image: "nishantsure/users:v9"
+    container_name: users-ms1
+    ports:
+      - "8091:8090"
+    depends_on:
+      users-db:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_healthy
+    healthcheck:
+      test: "curl --fail --silent localhost:8090/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    environment:
+      SPRING_APPLICATION_NAME: "users"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://users-db:5432/ecommerce_user_server"
+    extends:
+      file: common-config.yml
+      service: microservice-eureka-config
+
+
+  cart:
+    image: "nishantsure/cart:v9"
+    container_name: cart-ms
+    ports:
+      - "9000:9000"
+    depends_on:
+      cart-db:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_healthy
+    healthcheck:
+      test: "curl --fail --silent localhost:9000/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    environment:
+      SPRING_APPLICATION_NAME: "cart"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://cart-db:5432/ecommerce_cart_server"
+    extends:
+      file: common-config.yml
+      service: microservice-eureka-config
+
+
+  gatewayserver:
+    image: "nishantsure/gatewayserver:v9"
+    container_name: gatewayserver-ms
+    ports:
+      - "8072:8072"
+    depends_on:
+      configserver:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_healthy
+      products:
+        condition: service_healthy
+      users:
+        condition: service_healthy
+      cart:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_NAME: "gatewayserver"
+    extends:
+      file: common-config.yml
+      service: microservice-eureka-config
+
+networks:
+  nishantsure:
+    driver: "bridge"

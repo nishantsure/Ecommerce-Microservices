@@ -1,0 +1,83 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: cart
+  profiles:
+    active: "prod"
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ecommerce_cart_server
+    username: postgres
+    password: Nishant@21
+    driver-class-name: org.postgresql.Driver
+  sql:
+    init:
+      mode: always
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  config:
+    import: "optional:configserver:http://localhost:8071/"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  health:
+    liveness-state:
+      enabled: true
+    readiness-state:
+      enabled: true
+  endpoint:
+    shutdown:
+      access: unrestricted
+    health:
+      probes:
+        enabled: true
+    info:
+      env:
+        enabled: true
+
+eureka:
+  instance:
+    preferIpAddress: true
+  client:
+    fetchRegistry: true
+    registerWithEureka: true
+    serviceUrl:
+      defaultZone: http://localhost:8070/eureka/
+
+info:
+  app:
+    name: "cart"
+    description: "Cart related local APIs"
+    version: "1.0.0"
+
+  rabbitmq:
+    host: "localhost"
+    port: 5672
+    username: "guest"
+    password: "guest"
+#  config:
+#    import:
+#      - "application_prod.yml"
+#      - "application_qa.yml"
+#  profile:
+#    active:
+#      - "prod"
+#
+#cart:
+#  message: "Welcome to NishantSure cart related local APIs "
+#  contactDetails:
+#    name: "NishantSure - Developer"
+#    email: "sure.nishant@gmail.com"
+#  onCallSupport:
+#    - (555) 555-1234
+#    - (555) 523-1345
